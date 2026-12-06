@@ -71,15 +71,15 @@ impl Database {
     /// Opens (creating if necessary) the database at `path` and migrates it.
     pub fn open(path: impl AsRef<Path>) -> DbResult<Self> {
         let path = path.as_ref();
-        if let Some(parent) = path.parent() {
-            if !parent.as_os_str().is_empty() {
-                std::fs::create_dir_all(parent).map_err(|error| {
-                    DbError::InvalidData(format!(
-                        "could not create data directory {}: {error}",
-                        parent.display()
-                    ))
-                })?;
-            }
+        if let Some(parent) = path.parent()
+            && !parent.as_os_str().is_empty()
+        {
+            std::fs::create_dir_all(parent).map_err(|error| {
+                DbError::InvalidData(format!(
+                    "could not create data directory {}: {error}",
+                    parent.display()
+                ))
+            })?;
         }
         let conn = Connection::open(path)?;
         conn.pragma_update(None, "journal_mode", "WAL")?;
