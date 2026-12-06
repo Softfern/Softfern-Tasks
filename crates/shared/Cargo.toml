@@ -1,0 +1,26 @@
+[package]
+name = "softfern-tasks-shared"
+description = "Shared domain model, validation rules, and API contracts for Softfern Tasks."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish = false
+
+[features]
+default = []
+openapi = ["dep:utoipa"]
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+uuid.workspace = true
+chrono.workspace = true
+thiserror.workspace = true
+utoipa = { workspace = true, optional = true }
+
+[lints]
+workspace = true

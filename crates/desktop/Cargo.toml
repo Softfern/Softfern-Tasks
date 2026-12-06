@@ -1,0 +1,42 @@
+[package]
+name = "softfern-tasks"
+description = "A simple, modern task manager with projects, deadlines, priorities, and synchronization."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "../../README.md"
+publish = false
+
+[lib]
+name = "softfern_tasks"
+path = "src/lib.rs"
+
+[[bin]]
+name = "softfern-tasks"
+path = "src/main.rs"
+
+[dependencies]
+softfern-tasks-shared.workspace = true
+softfern-tasks-database.workspace = true
+softfern-core.workspace = true
+iced.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+uuid.workspace = true
+chrono.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+tokio.workspace = true
+reqwest.workspace = true
+rfd.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true
