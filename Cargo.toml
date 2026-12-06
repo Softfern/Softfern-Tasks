@@ -17,6 +17,7 @@ categories = ["gui", "web-programming::http-server"]
 [workspace.dependencies]
 softfern-tasks-shared = { path = "crates/shared", version = "0.1.0" }
 softfern-tasks-database = { path = "crates/database", version = "0.1.0" }
+softfern-tasks-api = { path = "crates/api", version = "0.1.0" }
 
 softfern-core = { version = "0.1.0", features = ["full"] }
 iced = { version = "0.14", features = ["tokio", "svg"] }

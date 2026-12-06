@@ -4584,6 +4584,7 @@ dependencies = [
 name = "softfern-tasks"
 version = "0.1.0"
 dependencies = [
+ "axum",
  "chrono",
  "iced",
  "reqwest",
@@ -4591,6 +4592,7 @@ dependencies = [
  "serde",
  "serde_json",
  "softfern-core",
+ "softfern-tasks-api",
  "softfern-tasks-database",
  "softfern-tasks-shared",
  "tempfile",

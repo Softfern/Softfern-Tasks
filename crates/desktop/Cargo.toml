@@ -37,6 +37,8 @@ rfd.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true
+softfern-tasks-api.workspace = true
+axum.workspace = true
 
 [lints]
 workspace = true

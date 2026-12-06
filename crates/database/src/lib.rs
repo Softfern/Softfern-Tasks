@@ -22,8 +22,10 @@ use rusqlite::Connection;
 use softfern_tasks_shared::ValidationErrors;
 
 pub use projects::ProjectDraft;
+pub use sync::{EntityKind, PendingChanges, Tombstone};
 pub use tags::TagDraft;
 pub use tasks::TaskDraft;
+pub use transfer::{ExportBundle, ImportMode, ImportSummary};
 
 /// Errors returned by the local store.
 #[derive(Debug, thiserror::Error)]
