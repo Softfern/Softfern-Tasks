@@ -166,10 +166,10 @@ pub(crate) fn replace_tags(conn: &Connection, task_id: Uuid, tag_ids: &[Uuid]) -
         statement
             .execute(params![task_id.to_string(), tag_id.to_string()])
             .map_err(|error| {
-                if let rusqlite::Error::SqliteFailure(failure, _) = &error {
-                    if failure.extended_code == rusqlite::ffi::SQLITE_CONSTRAINT_FOREIGNKEY {
-                        return DbError::NotFound("tag");
-                    }
+                if let rusqlite::Error::SqliteFailure(failure, _) = &error
+                    && failure.extended_code == rusqlite::ffi::SQLITE_CONSTRAINT_FOREIGNKEY
+                {
+                    return DbError::NotFound("tag");
                 }
                 DbError::Sqlite(error)
             })?;
