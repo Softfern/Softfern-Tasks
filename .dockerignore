@@ -1,0 +1,8 @@
+target
+dist
+.git
+.github
+.env
+*.db
+*.log
+docs

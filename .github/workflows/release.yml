@@ -1,0 +1,177 @@
+name: Release
+
+# Builds release packages when a version tag (v*) is pushed and attaches them
+# to a DRAFT GitHub Release. Nothing is published automatically: review the
+# draft on GitHub and press "Publish release" when it is ready.
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+  MACOSX_DEPLOYMENT_TARGET: "12.0"
+
+jobs:
+  build:
+    name: Build ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            name: windows-x86_64
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            name: linux-x86_64
+          - os: macos-15
+            target: aarch64-apple-darwin
+            name: macos-aarch64
+          - os: macos-15-intel
+            target: x86_64-apple-darwin
+            name: macos-x86_64
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxkbcommon-dev libwayland-dev
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+
+      - name: Resolve version
+        id: version
+        shell: bash
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
+          fi
+          echo "value=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Build
+        run: cargo build --release --locked --target ${{ matrix.target }} -p softfern-tasks -p softfern-tasks-api
+
+      - name: Package Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $out = "dist/softfern-tasks-${{ matrix.name }}"
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          Copy-Item "target/${{ matrix.target }}/release/softfern-tasks.exe" $out
+          Copy-Item "target/${{ matrix.target }}/release/softfern-tasks-api.exe" $out
+          Copy-Item LICENSE,README.md,CHANGELOG.md $out
+          Compress-Archive -Path "$out/*" -DestinationPath "dist/softfern-tasks-${{ matrix.name }}.zip" -Force
+          $hash = (Get-FileHash -Algorithm SHA256 "dist/softfern-tasks-${{ matrix.name }}.zip").Hash.ToLower()
+          "$hash  softfern-tasks-${{ matrix.name }}.zip" | Out-File -Encoding ascii "dist/softfern-tasks-${{ matrix.name }}.zip.sha256"
+
+      - name: Package Linux
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          out="dist/softfern-tasks-${{ matrix.name }}"
+          mkdir -p "$out"
+          cp "target/${{ matrix.target }}/release/softfern-tasks" "$out/"
+          cp "target/${{ matrix.target }}/release/softfern-tasks-api" "$out/"
+          cp LICENSE README.md CHANGELOG.md "$out/"
+          tar -czf "dist/softfern-tasks-${{ matrix.name }}.tar.gz" -C dist "softfern-tasks-${{ matrix.name }}"
+          (cd dist && sha256sum "softfern-tasks-${{ matrix.name }}.tar.gz" > "softfern-tasks-${{ matrix.name }}.tar.gz.sha256")
+
+      - name: Package macOS
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          version="${{ steps.version.outputs.value }}"
+          out="dist/softfern-tasks-${{ matrix.name }}"
+          app="$out/Softfern Tasks.app"
+          mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+          cp "target/${{ matrix.target }}/release/softfern-tasks" "$app/Contents/MacOS/softfern-tasks"
+          cp "target/${{ matrix.target }}/release/softfern-tasks-api" "$out/"
+          cp LICENSE README.md CHANGELOG.md "$out/"
+          cat > "$app/Contents/Info.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleName</key><string>Softfern Tasks</string>
+            <key>CFBundleDisplayName</key><string>Softfern Tasks</string>
+            <key>CFBundleIdentifier</key><string>com.softfern.tasks</string>
+            <key>CFBundleExecutable</key><string>softfern-tasks</string>
+            <key>CFBundlePackageType</key><string>APPL</string>
+            <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+            <key>CFBundleShortVersionString</key><string>${version}</string>
+            <key>CFBundleVersion</key><string>${version}</string>
+            <key>LSMinimumSystemVersion</key><string>12.0</string>
+            <key>NSHighResolutionCapable</key><true/>
+          </dict>
+          </plist>
+          EOF
+          # Ad-hoc signature only; the app is not notarized.
+          codesign --force --deep --sign - "$app"
+          (cd dist && zip -qry "softfern-tasks-${{ matrix.name }}.zip" "softfern-tasks-${{ matrix.name }}")
+          (cd dist && shasum -a 256 "softfern-tasks-${{ matrix.name }}.zip" > "softfern-tasks-${{ matrix.name }}.zip.sha256")
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: softfern-tasks-${{ matrix.name }}
+          path: |
+            dist/*.zip
+            dist/*.tar.gz
+            dist/*.sha256
+          if-no-files-found: error
+
+  draft-release:
+    name: Create draft release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Release notes
+        shell: bash
+        run: |
+          if [ -f "docs/release-notes/${GITHUB_REF_NAME}.md" ]; then
+            cp "docs/release-notes/${GITHUB_REF_NAME}.md" release-notes.md
+          else
+            printf '# %s\n\nSee CHANGELOG.md.\n' "${GITHUB_REF_NAME}" > release-notes.md
+          fi
+
+      - name: Refuse to overwrite an existing release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+            echo "Release ${GITHUB_REF_NAME} already exists." >&2
+            exit 1
+          fi
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: Softfern Tasks ${{ github.ref_name }}
+          body_path: release-notes.md
+          files: artifacts/*
+          fail_on_unmatched_files: true
+          draft: true
+          prerelease: false

@@ -1,0 +1,66 @@
+# Runs the Softfern Tasks API with PostgreSQL.
+#
+#   docker compose up --build
+#
+# The API listens on http://localhost:8080 (docs at /docs). The database
+# password and JWT signing key are generated on first start and kept in the
+# `secrets` volume; set DATABASE_URL / JWT_SECRET in .env to use your own.
+
+name: softfern-tasks
+
+services:
+  secrets:
+    build: .
+    image: softfern-tasks-api:local
+    command: ["generate-secrets"]
+    user: "0:0"
+    volumes:
+      - secrets:/secrets
+    restart: "no"
+
+  postgres:
+    image: postgres:16-alpine
+    depends_on:
+      secrets:
+        condition: service_completed_successfully
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-softfern}
+      POSTGRES_DB: ${POSTGRES_DB:-softfern_tasks}
+      POSTGRES_PASSWORD_FILE: /secrets/postgres_password
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - secrets:/secrets:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  api:
+    build: .
+    image: softfern-tasks-api:local
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-softfern}
+      POSTGRES_DB: ${POSTGRES_DB:-softfern_tasks}
+      POSTGRES_HOST: postgres
+      DATABASE_URL: ${DATABASE_URL:-}
+      JWT_SECRET: ${JWT_SECRET:-}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
+      ACCESS_TOKEN_TTL_SECONDS: ${ACCESS_TOKEN_TTL_SECONDS:-900}
+      REFRESH_TOKEN_TTL_DAYS: ${REFRESH_TOKEN_TTL_DAYS:-30}
+      AUTH_RATE_LIMIT_PER_MINUTE: ${AUTH_RATE_LIMIT_PER_MINUTE:-20}
+      TRUST_PROXY_HEADERS: ${TRUST_PROXY_HEADERS:-false}
+      RUST_LOG: ${RUST_LOG:-info,sqlx=warn}
+    volumes:
+      - secrets:/secrets:ro
+    ports:
+      - "${API_PORT:-8080}:8080"
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
+  secrets:
