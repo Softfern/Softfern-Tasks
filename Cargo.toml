@@ -1,0 +1,66 @@
+[workspace]
+resolver = "3"
+members = ["crates/shared", "crates/database", "crates/api", "crates/desktop"]
+default-members = ["crates/shared", "crates/database", "crates/api", "crates/desktop"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.94"
+license = "MIT"
+authors = ["Softfern contributors"]
+repository = "https://github.com/Softfern/Softfern-Tasks"
+homepage = "https://softfern.sumox.net"
+keywords = ["tasks", "todo", "productivity", "iced", "axum"]
+categories = ["gui", "web-programming::http-server"]
+
+[workspace.dependencies]
+softfern-tasks-shared = { path = "crates/shared", version = "0.1.0" }
+softfern-tasks-database = { path = "crates/database", version = "0.1.0" }
+softfern-tasks-api = { path = "crates/api", version = "0.1.0" }
+
+softfern-core = { version = "0.1.0", features = ["full"] }
+iced = { version = "0.14", features = ["tokio", "svg"] }
+
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+uuid = { version = "1.29", features = ["v4", "serde"] }
+chrono = { version = "0.4.45", default-features = false, features = ["std", "clock", "serde"] }
+thiserror = "2.0.21"
+anyhow = "1.0.105"
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter", "fmt", "json"] }
+tokio = { version = "1.54", features = ["macros", "rt-multi-thread", "net", "signal", "time", "sync"] }
+
+rusqlite = { version = "0.43", features = ["bundled"] }
+
+axum = { version = "0.8.9", features = ["macros"] }
+tower = { version = "0.5.3", features = ["util"] }
+tower-http = { version = "0.7.1", features = ["cors", "trace", "request-id", "limit", "timeout", "util"] }
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "tls-rustls", "postgres", "uuid", "chrono", "migrate", "macros"] }
+jsonwebtoken = { version = "12.0.0", default-features = false, features = ["rust_crypto"] }
+argon2 = "0.6.0"
+rand = "0.10.4"
+sha2 = "0.11.3"
+hex = "0.4.3"
+utoipa = { version = "6.0.0", features = ["uuid", "chrono", "axum_extras"] }
+utoipa-swagger-ui = { version = "10.0.2", features = ["axum", "vendored"] }
+
+reqwest = { version = "0.13.5", default-features = false, features = ["json", "rustls"] }
+rfd = "0.18.0"
+tempfile = "3.27.0"
+http-body-util = "0.1.5"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
+
+[profile.dev.package."*"]
+opt-level = 1
